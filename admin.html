@@ -1,0 +1,598 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>管理画面 - ふわふわ絵しりとり</title>
+<style>
+  :root { color-scheme: light dark; --bg:#f3f5f4; --panel:#fff; --line:#d3dad6; --text:#18211d; --sub:#55625c; --accent:#1c6a4e; --soft:#dfeee7; --on-accent:#fff; --stop:#a8321f; --warn-bg:#fff0c2; --warn-text:#573f00; --err-bg:#fbe2de; --err-text:#86200f; --mat:#e6ebe8; --ctl:38px; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#131816; --panel:#1c2320; --line:#38433e; --text:#e6ece9; --sub:#a1aea8; --accent:#7ccaa9; --soft:#24382f; --on-accent:#0f1f18; --stop:#f0907f; --warn-bg:#463a12; --warn-text:#fbe5a4; --err-bg:#46211b; --err-text:#f8c0b6; --mat:#dfe5e2; } }
+  @media (pointer: coarse) { :root { --ctl:46px; } }
+  * { box-sizing:border-box; }
+  html, body { height:100%; margin:0; }
+  body { display:grid; grid-template:"top" auto "main" minmax(0,1fr) "nav" auto / minmax(0,1fr); height:100dvh; background:var(--bg); color:var(--text); font:15px/1.6 "Hiragino Sans","Yu Gothic UI","Noto Sans JP",system-ui,sans-serif; -webkit-tap-highlight-color:transparent; }
+  [hidden] { display:none !important; }
+  h1, h2, p, ol, ul, dl, fieldset { margin:0; padding:0; } ol, ul { list-style:none; } fieldset { border:0; min-width:0; }
+  h1 { font-size:17px; line-height:1.3; } h2 { font-size:16px; line-height:1.4; }
+  button, input, select { font:inherit; color:inherit; }
+  button, select, input:not([type=checkbox]):not([type=range]) { min-height:var(--ctl); padding:4px 14px; border:1px solid var(--line); border-radius:8px; background:var(--panel); }
+  input:not([type=checkbox]):not([type=range]) { padding:4px 12px; font-size:16px; width:100%; min-width:0; }
+  button { cursor:pointer; touch-action:manipulation; } button:disabled, fieldset:disabled { opacity:.5; } button:disabled { cursor:default; }
+  :focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  a { color:var(--accent); }
+  .hint { color:var(--sub); font-size:13px; }
+  .primary { background:var(--accent); border-color:var(--accent); color:var(--on-accent); font-weight:700; }
+  .sure { color:var(--stop); border-color:currentColor; }
+  .primary.stop { background:var(--stop); border-color:var(--stop); color:var(--bg); }
+  .buttons { display:flex; flex-wrap:wrap; gap:8px; }
+
+  /* 上の帯・メニュー・中身。せまい画面ではメニューを下に、広い画面では左に置く */
+  #top { grid-area:top; display:flex; align-items:center; gap:4px 14px; flex-wrap:wrap; min-height:60px; padding:8px max(16px, env(safe-area-inset-right)) 8px max(16px, env(safe-area-inset-left)); padding-top:max(8px, env(safe-area-inset-top)); background:var(--panel); border-bottom:1px solid var(--line); }
+  .framed #top { padding-right:176px; }
+  #state { display:inline-flex; align-items:center; gap:8px; padding:3px 12px; border-radius:99px; background:var(--mat); color:#26332d; font-size:14px; font-weight:700; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  #state::before { content:""; width:9px; height:9px; border-radius:50%; background:#7d8a84; } #state.on { background:var(--accent); color:var(--on-accent); } #state.on::before { background:currentColor; }
+  #nav { grid-area:nav; display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); background:var(--panel); border-top:1px solid var(--line); padding-bottom:env(safe-area-inset-bottom); }
+  #nav button { position:relative; display:grid; justify-items:center; align-content:center; gap:2px; min-height:58px; padding:6px 2px; border:0; border-radius:0; background:none; color:var(--sub); font-size:12px; line-height:1.3; }
+  #nav svg { width:24px; height:24px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+  #nav .long { display:none; }
+  #nav [aria-selected=true] { color:var(--accent); font-weight:700; } #nav [aria-selected=true] svg { stroke-width:2.4; }
+  #nav .dot::after { content:"!"; position:absolute; top:4px; left:calc(50% + 8px); width:18px; height:18px; border-radius:50%; background:var(--stop); color:var(--bg); font-size:12px; font-weight:700; line-height:18px; text-align:center; }
+  main { grid-area:main; overflow-y:auto; overscroll-behavior:contain; padding:16px max(16px, env(safe-area-inset-right)) 32px max(16px, env(safe-area-inset-left)); }
+  .pair { display:grid; gap:16px; } .pair > * { min-width:0; }
+  .tab, #notices { display:grid; gap:16px; max-width:1180px; align-content:start; } .tab > *, .card > * { min-width:0; } #notices:not(:empty) { margin-bottom:16px; }
+  .card { display:grid; gap:14px; align-content:start; padding:16px; border:1px solid var(--line); border-radius:12px; background:var(--panel); }
+  .notice { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 16px; padding:10px 14px; border-radius:10px; background:var(--warn-bg); color:var(--warn-text); }
+  .notice.bad { background:var(--err-bg); color:var(--err-text); } .notice span { flex:1 1 16em; } .notice button { background:none; border-color:currentColor; font-weight:700; }
+
+  /* あそぶ */
+  .modes { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+  .modes button { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; min-height:76px; padding:10px 6px; white-space:nowrap; border-width:2px; border-radius:12px; line-height:1.4; } .modes b { font-size:18px; } .modes span { color:var(--sub); font-size:13px; }
+  .modes [aria-checked=true] { border-color:var(--accent); background:var(--soft); } .modes [aria-checked=true] b { color:var(--accent); }
+  #live { display:grid; grid-template-columns:repeat(auto-fit,minmax(88px,1fr)); gap:8px 16px; font-variant-numeric:tabular-nums; } #live div { display:grid; } #live b { font-size:28px; line-height:1.2; } #live span { color:var(--sub); font-size:13px; }
+  #main { min-height:58px; font-size:19px; }
+  .field { display:grid; gap:4px; }
+  #rank:not(:empty) { border-top:1px solid var(--line); }
+  h2 .hint { font-weight:400; margin-left:.4em; }
+  #rank li { display:grid; grid-template-columns:28px minmax(0,1fr) auto auto; gap:8px; align-items:center; padding:6px 0; border-bottom:1px solid var(--line); font-variant-numeric:tabular-nums; } #rank li.new { background:var(--warn-bg); } #rank li > b { text-align:right; } #rank small { display:block; color:var(--sub); line-height:1.3; } #rank button { padding:4px 10px; font-size:13px; }
+
+  /* 作品 */
+  .chips { display:flex; flex-wrap:wrap; gap:6px; } .chips button { padding:4px 12px; border-radius:99px; font-size:14px; } .chips [aria-pressed=true] { background:var(--accent); border-color:var(--accent); color:var(--on-accent); }
+  #works { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr)); gap:10px; }
+  #works li { display:grid; grid-template-columns:92px minmax(0,1fr); gap:6px 12px; align-items:center; padding:10px; border:1px solid var(--line); border-radius:12px; background:var(--panel); }
+  .thumb { grid-row:1 / 4; display:grid; place-items:center; width:92px; height:104px; border-radius:8px; background:var(--mat); overflow:hidden; } .thumb canvas, .thumb img { max-width:84px; max-height:96px; }
+  #works .off .thumb > *, #works li.off .thumb > * { opacity:.3; }
+  #works small { color:var(--sub); font-size:12px; line-height:1.4; overflow-wrap:anywhere; } #works small.bad { color:var(--stop); font-weight:700; }
+  .workRow { display:flex; align-items:center; justify-content:space-between; gap:8px; } .workRow button { padding:2px 12px; font-size:13px; }
+  .switch { display:inline-flex; align-items:center; gap:8px; min-height:var(--ctl); cursor:pointer; }
+  input[type=checkbox] { flex:none; appearance:none; -webkit-appearance:none; position:relative; width:46px; height:27px; margin:0; border-radius:99px; background:#8b9892; cursor:pointer; transition:background .15s; } input[type=checkbox]::after { content:""; position:absolute; top:3px; left:3px; width:21px; height:21px; border-radius:50%; background:#fff; transition:translate .15s; } input[type=checkbox]:checked { background:var(--accent); } input[type=checkbox]:checked::after { translate:19px 0; }
+
+  /* 見本の絵 */
+  #kana { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(272px,100%),1fr)); gap:10px; }
+  #jump { position:sticky; top:-16px; z-index:3; display:grid; grid-template-columns:repeat(11,minmax(0,1fr)); gap:4px; margin:0 -16px; padding:8px 16px; background:var(--bg); border-bottom:1px solid var(--line); } #jump button { padding:0; min-height:42px; border-radius:8px; color:var(--accent); font-size:18px; font-weight:700; }
+  .cell { scroll-margin-top:64px; }
+  .cell { display:grid; grid-template-columns:44px repeat(3,minmax(0,1fr)); gap:4px; padding:6px; border:1px solid var(--line); border-radius:12px; background:var(--panel); } .cell > .head { padding:0; border:0; background:none; color:var(--accent); font-size:26px; font-weight:700; }
+  .cell.traps { grid-column:1/-1; grid-template-columns:repeat(auto-fill,minmax(92px,1fr)); } .cell.traps h2 { grid-column:1/-1; padding:4px 6px; }
+  .pic { display:grid; justify-items:center; align-content:start; gap:0; min-width:0; padding:4px 2px; border:2px solid transparent; border-radius:10px; font-size:12px; line-height:1.3; overflow-wrap:anywhere; } .pic img { width:100%; max-width:84px; aspect-ratio:1; }
+  .pic[aria-pressed=false] { border:2px dashed var(--line); color:var(--sub); text-decoration:line-through; } .pic[aria-pressed=false] img { opacity:.2; }
+
+  /* 設定 */
+  .row { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:4px 14px; min-height:var(--ctl); } .row > span { line-height:1.4; } .row small { display:block; color:var(--sub); font-size:12px; } .row select { max-width:52vw; }
+  .row output { font-weight:700; font-variant-numeric:tabular-nums; } .row input[type=range] { grid-column:1/-1; }
+  input[type=range] { appearance:none; -webkit-appearance:none; width:100%; height:var(--ctl); margin:0; background:none; cursor:pointer; touch-action:pan-y; }
+  input[type=range]::-webkit-slider-runnable-track { height:8px; border-radius:99px; background:var(--mat); border:1px solid var(--line); } input[type=range]::-moz-range-track { height:8px; border-radius:99px; background:var(--mat); border:1px solid var(--line); }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance:none; width:28px; height:28px; margin-top:-11px; border:3px solid var(--panel); border-radius:50%; background:var(--accent); box-shadow:0 0 0 1px var(--accent); } input[type=range]::-moz-range-thumb { width:22px; height:22px; border:3px solid var(--panel); border-radius:50%; background:var(--accent); box-shadow:0 0 0 1px var(--accent); }
+  .levels { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; } .levels button { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; min-height:74px; padding:8px 4px; border-width:2px; border-radius:12px; line-height:1.35; } .levels b { white-space:nowrap; } @media (max-width:359px) { .levels button { padding-inline:0; } .levels b { font-size:14px; } } .levels span { max-width:100%; color:var(--sub); font-size:12px; word-break:keep-all; overflow-wrap:anywhere; } .levels [aria-checked=true] { border-color:var(--accent); background:var(--soft); } .levels [aria-checked=true] b { color:var(--accent); }
+  #more > summary { display:flex; align-items:center; min-height:52px; padding:4px 16px; border:1px solid var(--line); border-radius:12px; background:var(--panel); font-weight:700; cursor:pointer; list-style:none; } #more > summary::-webkit-details-marker { display:none; } #more > summary::after { content:"ひらく"; margin-left:auto; color:var(--accent); font-size:14px; } #more[open] > summary { margin-bottom:16px; } #more[open] > summary::after { content:"とじる"; }
+  fieldset { display:grid; gap:12px; }
+  .ends { display:flex; justify-content:space-between; margin-top:-8px; color:var(--sub); font-size:12px; }
+  #tab-rights dl { max-width:46em; } #tab-rights dt { font-weight:700; } #tab-rights dd { margin:0 0 16px; } #tab-rights dd:last-child { margin:0; } #tab-rights pre { margin:8px 0; padding:12px; max-height:50vh; overflow:auto; border-radius:8px; background:var(--mat); color:#26332d; font-size:12px; line-height:1.5; white-space:pre-wrap; }
+  #tokenState { font-weight:700; } #tokenNote:empty { display:none; } #tokenNote { font-weight:700; }
+  #toast { position:fixed; left:50%; bottom:84px; translate:-50% 0; z-index:9; width:max-content; max-width:calc(100% - 32px); padding:8px 18px; border-radius:10px; background:var(--text); color:var(--bg); font-weight:700; }
+
+  @media (min-width:700px) {
+    body { grid-template:"top top" auto "nav main" minmax(0,1fr) / 104px minmax(0,1fr); }
+    #nav { grid-auto-flow:row; grid-auto-columns:auto; align-content:start; gap:4px; padding:12px 8px; border-top:0; border-right:1px solid var(--line); overflow-y:auto; } #nav button { min-height:66px; border-radius:10px; font-size:13px; } #nav [aria-selected=true] { background:var(--soft); }
+    #nav .long { display:block; word-break:keep-all; } #nav .short { display:none; }
+    #jump { top:-20px; margin:0; padding:8px 0; }
+    main { padding:20px 20px 40px; } .card { padding:18px 20px; }
+    #toast { bottom:24px; }
+  }
+  @media (min-width:700px) and (max-height:480px) { #top { min-height:52px; padding-block:4px; } #nav { gap:2px; padding:6px 8px; } #nav button { min-height:0; padding:5px 2px; font-size:12px; line-height:1.2; } #nav svg { width:20px; height:20px; } #nav .long { display:none; } #nav .short { display:block; } }
+  /* パソコンのウインドウ: 2列に並べて、スクロールを減らす */
+  @media (min-width:980px) {
+    body { grid-template-columns:212px minmax(0,1fr); }
+    #nav { padding:16px 12px; } #nav button { grid-auto-flow:column; justify-content:start; justify-items:start; align-items:center; gap:12px; min-height:46px; padding:6px 14px; font-size:15px; } #nav .dot::after { top:14px; left:auto; right:10px; }
+    #jump { top:-24px; }
+    main { padding:24px 28px 48px; } .two { grid-template-columns:1fr 1fr; align-items:start; } .two > .col { display:grid; gap:16px; }
+  }
+  @media (max-width:979px) { .two > .col { display:contents; } }
+  @media (min-width:1240px) { #kana { grid-template-columns:repeat(5,minmax(0,1fr)); } .cell { grid-template-columns:30px repeat(3,minmax(0,1fr)); } .cell[data-kana="ゆ"] { grid-column:3; } .cell[data-kana="よ"] { grid-column:5; } }
+  @media (max-width:420px) { .framed h1 { font-size:15px; } }
+</style></head>
+<body>
+<header id="top"><h1>管理画面</h1><span id="state">接続中…</span></header>
+<nav id="nav" role="tablist" aria-label="管理画面のメニュー">
+  <button type="button" role="tab" data-tab="play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z"/></svg>あそぶ</button>
+  <button type="button" role="tab" data-tab="works"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.8"/><path d="M4 18l5-4 3 2 4-4 5 5"/></svg>作品</button>
+  <button type="button" role="tab" data-tab="samples"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/></svg>見本の絵</button>
+  <button type="button" role="tab" data-tab="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg>設定</button>
+  <button type="button" role="tab" data-tab="link"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7.5 11L12 15.5 16.5 11M5 20h14"/></svg>アイクラ</button>
+  <button type="button" role="tab" data-tab="rights" aria-label="権利とライセンス"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M15 9.4a4 4 0 1 0 0 5.2"/></svg><span class="long">権利と<wbr>ライセンス</span><span class="short">権利</span></button>
+</nav>
+<main>
+  <div id="notices" role="status"></div>
+
+  <section id="tab-play" class="tab two" role="tabpanel" aria-label="あそぶ" hidden>
+    <div class="card">
+      <h2>元の画面に出すもの</h2>
+      <div class="modes" role="radiogroup" aria-label="元の画面に出すもの">
+        <button type="button" role="radio" id="modeNormal"><b>通常</b><span>絵がふわふわ漂う</span></button>
+        <button type="button" role="radio" id="modeGame"><b>絵しりとり</b><span>時間内につなげる</span></button>
+      </div>
+      <div id="live" hidden><div><span>のこり</span><b id="left"></b></div><div><span>つながった</span><b id="count"></b></div><div><span>おてつき</span><b id="miss"></b></div><div><span>つぎの文字</span><b id="next"></b></div></div>
+      <p id="about"></p>
+      <label class="field" id="playerBox" hidden><span>遊ぶ人の名前</span><input id="player" maxlength="12" autocomplete="off" placeholder="なくても遊べます"></label>
+      <button type="button" id="main" class="primary" hidden>スタート</button>
+      <button type="button" id="sub" hidden>記録せずに、ランキングへ戻す</button>
+      <p class="hint"><b>元の画面の左上のすみを3秒押し続ける</b>と、この管理画面が開きます(キーボードなら A キー)。スマホとタブレットでは、参加者が開かないように、ほかの入口を出していません。参加者は、元の画面のボタンで、通常と絵しりとりを行き来できます。</p>
+    </div>
+    <div class="card">
+      <h2 id="title">ランキング</h2>
+      <p class="hint" id="none">この制限時間の記録は、まだありません。</p>
+      <ol id="rank"></ol>
+      <div class="buttons"><button type="button" id="clearRank">この制限時間の記録をすべて消す</button></div>
+    </div>
+  </section>
+
+  <section id="tab-works" class="tab" role="tabpanel" aria-label="作品" hidden>
+    <div class="card">
+      <h2>作品の一覧と名前</h2>
+      <p class="hint">名前を付けた絵は、その名前でしりとりに出ます。空欄の絵は「？」になり、遊ぶ人がその場で名前を付けます。「出す」を切った絵は、画面にもしりとりにも出ません。</p>
+      <div class="buttons"><button type="button" id="add" class="primary">絵をくわえる</button><button type="button" id="clearOwn" hidden>くわえた絵をすべて消す</button></div>
+      <input type="file" id="file" accept="image/*" multiple hidden>
+      <p id="workNote" role="status" hidden></p>
+      <div class="chips" id="filters" role="group" aria-label="しぼり込み"></div>
+    </div>
+    <p class="hint" id="noWorks" hidden>まだ作品がありません。</p>
+    <ul id="works"></ul>
+  </section>
+
+  <section id="tab-samples" class="tab" role="tabpanel" aria-label="見本の絵" hidden>
+    <div class="card">
+      <h2>見本の絵 <span id="sampleCount" class="hint"></span></h2>
+      <p class="hint">絵を押すと、使う・使わないが切り替わります。左の文字を押すと、その文字の3枚をまとめて切り替えます。しりとり中に変えたときは、次のゲームから変わります。</p>
+      <p id="sampleWarn" class="notice" role="status" hidden></p>
+      <div class="buttons"><button type="button" id="allOn">すべて使う</button><button type="button" id="trapsOff">「ん」の絵を使わない</button><button type="button" id="allOff">すべて使わない</button></div>
+    </div>
+    <div id="jump" role="group" aria-label="行へ移動"></div>
+    <div id="kana"></div>
+  </section>
+
+  <section id="tab-settings" class="tab" role="tabpanel" aria-label="設定" hidden>
+    <div class="pair two">
+      <fieldset class="card lock"><h2>しりとり</h2>
+        <p class="hint" data-busy hidden>しりとり中は変えられません。</p>
+        <div class="levels" role="radiogroup" aria-label="むずかしさ">
+          <button type="button" role="radio" data-level="easy"><b>やさしい</b><span>3分・<wbr>まちがえても<wbr>へらない</span></button>
+          <button type="button" role="radio" data-level="normal"><b>ふつう</b><span>2分・<wbr>まちがえると<wbr>3秒へる</span></button>
+          <button type="button" role="radio" data-level="hard"><b>むずかしい</b><span>1分30秒・<wbr>ヒントなし</span></button>
+        </div>
+        <p class="hint" id="levelNote"></p>
+        <label class="row"><span>制限時間<small>ランキングは、制限時間ごとに分かれます</small></span><select data-key="seconds"><option value="60">1分</option><option value="90">1分30秒</option><option value="120">2分</option><option value="180">3分</option><option value="300">5分</option></select></label>
+        <label class="row"><span>絵の下に名前を出す<small>出さないときは、さわると裏返って名前が出ます</small></span><input type="checkbox" data-key="names"></label>
+      </fieldset>
+      <div class="card"><h2>画面と音</h2>
+        <label class="row"><span>絵の大きさ</span><output></output><input type="range" data-key="size" min="60" max="180" step="5"></label>
+        <label class="row"><span>音の大きさ</span><select data-key="sound"><option value="0">なし</option><option value="1">小さい</option><option value="2">ふつう</option><option value="3">大きい</option></select></label>
+        <p id="quiet" hidden>まだ音は出ません。元の画面に、一度さわってください。</p>
+      </div>
+    </div>
+    <details id="more"><summary>くわしい設定</summary>
+      <div class="pair two">
+        <div class="col">
+          <fieldset class="card lock"><h2>しりとりの細かい設定</h2>
+        <p class="hint" data-busy hidden>しりとり中は変えられません。</p>
+        <label class="row"><span>まちがえたとき</span><select data-key="wrong"><option value="0">減らさない</option><option value="3">3秒へる</option><option value="5">5秒へる</option><option value="10">10秒へる</option></select></label>
+        <label class="row"><span>「ん」で終わる絵を選んだとき</span><select data-key="end"><option value="0">減らさない</option><option value="5">5秒へる</option><option value="10">10秒へる</option><option value="15">15秒へる</option><option value="20">20秒へる</option></select></label>
+        <label class="row"><span>ヒントを出すまでの時間<small>つながらないとき、正解の絵が小さく揺れます</small></span><select data-key="hint"><option value="0">出さない</option><option value="5">5秒</option><option value="10">10秒</option><option value="15">15秒</option><option value="20">20秒</option></select></label>
+        <label class="row"><span>みんなの作品をまぜる<small>切ると、見本の絵だけで遊びます</small></span><input type="checkbox" data-key="real"></label>
+        <label class="row"><span>結果を出しておく時間<small>そのあと、自動でランキングに戻ります</small></span><output></output><input type="range" data-key="result" min="5" max="60" step="5"></label>
+          </fieldset>
+          <fieldset class="card lock"><h2>おじゃま虫</h2>
+        <p class="hint" data-busy hidden>しりとり中は変えられません。</p>
+        <label class="row"><span>画面にいる数</span><select data-key="bugs"><option value="0">なし</option><option value="1">1ぴき</option><option value="2">2ひき</option><option value="3">3びき</option><option value="4">4ひき</option><option value="5">5ひき</option></select></label>
+        <label class="row"><span>さわったときの動き</span><select data-key="bugKind"><option value="0">両方(交互)</option><option value="1">ふえるだけ</option><option value="2">大きくなるだけ</option></select></label>
+        <label class="row" data-kind="1"><span>ふえて、じゃまをする時間</span><output></output><input type="range" data-key="swarmSec" min="3" max="20"></label>
+        <label class="row" data-kind="2"><span>大きい虫をやっつけるタッチの回数</span><output></output><input type="range" data-key="bossHp" min="3" max="40"></label>
+        <label class="row" data-kind="2"><span>大きい虫が逃げるまでの時間</span><output></output><input type="range" data-key="bossSec" min="5" max="40"></label>
+          </fieldset>
+        </div>
+        <div class="col">
+          <div class="card"><h2>絵の漂い方</h2>
+        <p class="hint">元の画面が、すぐに変わります。</p>
+        <label class="row"><span>漂う速さ</span><output></output><input type="range" data-key="speed" min="30" max="300" step="10"></label>
+        <label class="row"><span>枚数を画面に合わせる<small id="amountNow"></small></span><input type="checkbox" id="autoAmount"></label>
+        <label class="row" id="amountRow"><span>同時に漂う枚数<small>多いと、絵が重なります</small></span><output></output><input type="range" data-key="amount" min="8" max="60"></label>
+        <label class="row"><span>通常の画面に出す絵</span><select data-key="show"><option value="0">作品(まだないときは見本)</option><option value="1">作品と見本</option><option value="2">見本だけ</option></select></label>
+          </div>
+          <div class="card"><h2>そのほか</h2>
+        <div class="buttons"><button type="button" id="reload">元の画面を読み込み直す</button><button type="button" id="reset">設定を最初の状態に戻す</button></div>
+        <p class="hint">設定を戻しても、記録、作品の名前、トークンは残ります。</p>
+          </div>
+        </div>
+      </div>
+    </details>
+  </section>
+
+  <section id="tab-link" class="tab two" role="tabpanel" aria-label="アイクラ" hidden>
+    <div class="col">
+      <div class="card"><h2>新しい作品の受け取り</h2>
+        <p id="tokenState" role="status"></p>
+        <p class="hint" id="tokenMore"></p>
+        <label class="row"><span>作品を取りに行く頻度</span><output></output><input type="range" data-key="interval" min="0" max="7" step="1" aria-label="作品を取りに行く頻度"></label>
+        <div class="ends" aria-hidden="true"><span>早く届く(5秒)</span><span>ゆっくり(5分)</span></div>
+        <p class="hint">短くするほど、アイクラのAPIへの問い合わせが増えます。タブレットを何台も使うときは、長めにしてください。</p>
+        <div class="buttons"><button type="button" id="check">いますぐ取りに行く</button></div>
+      </div>
+    </div>
+    <div class="col">
+      <div class="card" id="tokenBox"><h2>アイクラのトークン</h2>
+        <label class="field"><span>トークン</span><input type="password" id="token" autocomplete="off" spellcheck="false"></label>
+        <p id="tokenNote" role="status"></p>
+        <div class="buttons"><button type="button" id="tokenSave" class="primary">保存する</button><button type="button" id="tokenScan">QRコードで設定</button><button type="button" id="tokenClear" hidden>トークンを消す</button></div>
+        <p class="hint">このタブレットの中だけに保存します。保存したトークンは画面に出ません。消すと、取り込んだ作品もこのタブレットから消えます。QRコードは、パソコンで <span id="qrAddress"></span> を開くと作れます。</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="tab-rights" class="tab" role="tabpanel" aria-label="権利とライセンス" hidden>
+    <div class="card"><h2>権利とライセンス</h2><dl>
+    <dt>みんなの作品</dt>
+    <dd>画像生成AIアプリ「AI Card Crafters - アイクラ -」で作られた画像です。アプリの運営者の許可を得て表示しています。ゲームの中では、余白の切り取り、白いふち、傾き、大きさの変更をして表示しています。</dd>
+    <dt>ゲーム・見本の絵・効果音</dt>
+    <dd>© 2026 越前市ぷらぷらぼ. All rights reserved.</dd>
+    <dt>使っているソフトウェア</dt>
+    <dd>QRコードの読み取り: jsQR(<a href="lib/jsQR-LICENSE.txt" target="_blank" rel="noopener">Apache License 2.0</a>)<br>QRコードの作成: qrcode-generator © 2009 Kazuhiko Arase(<a href="lib/qrcode-LICENSE.txt" target="_blank" rel="noopener">MIT License</a>)<br>「QRコード」は、株式会社デンソーウェーブの登録商標です。</dd>
+  </dl></div>
+  </section>
+</main>
+<div id="toast" role="status" hidden></div>
+<script src="js/rules.js"></script>
+<script src="js/samples.js"></script>
+<script src="js/picture.js"></script>
+<script src="js/bridge.js"></script>
+<script>
+const $ = (id) => document.getElementById(id), all = (selector) => [...document.querySelectorAll(selector)];
+const el = (tag, props, ...children) => { const n = Object.assign(document.createElement(tag), props); n.append(...children); return n; };
+const clock = (s) => Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+const length = (s) => (s >= 60 ? Math.floor(s / 60) + "分" : "") + (s % 60 ? s % 60 + "秒" : "");
+const server = window.TELIE;   // 保存や通信、元の画面とのやりとりをする窓口
+let board = null, dead = false, tab = "play", rankDrawn = "", listVersion = null;
+document.body.classList.toggle("framed", Boolean(server.framed));
+
+let toastTimer;
+function toast(text) { $("toast").textContent = text; $("toast").hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { $("toast").hidden = true; }, 5000); }
+async function post(url, body) {
+  try {
+    const res = await server.post(url, body);
+    if (!res.ok) toast(await res.text());
+    return res.ok;
+  } catch { toast("プログラムにつながりません。"); return false; }
+}
+// 取り消せない操作は、2回押してもらう
+function twice(button, sure, act) {
+  const text = button.textContent;
+  let timer = 0;
+  const back = () => { timer = 0; button.classList.remove("sure"); button.textContent = text; };
+  button.onclick = () => {
+    if (timer) { clearTimeout(timer); back(); return act(); }
+    button.classList.add("sure"); button.textContent = sure; timer = setTimeout(back, 4000);
+  };
+}
+
+// ---- メニュー ----
+function openTab(name) {
+  tab = name;
+  for (const b of all("#nav button")) b.setAttribute("aria-selected", String(b.dataset.tab === name));
+  for (const s of all(".tab")) s.hidden = s.id !== "tab-" + name;
+  document.querySelector("main").scrollTop = 0;
+  draw();
+}
+for (const b of all("#nav button")) b.onclick = () => openTab(b.dataset.tab);
+
+// ---- いまの様子 ----
+const PHASES = {
+  idle: { state: "通常", about: "絵が漂っています。" },
+  ready: { state: "絵しりとり 受付中", about: "ランキングと「スタート」を表示しています。遊ぶ人が、元の画面で「スタート」を押すと始まります。ここから始めることもできます。", main: "スタート", act: "start" },
+  count: { state: "まもなく開始", main: "おわる", act: "stop", sub: true },
+  play: { state: "しりとり中", main: "おわる(ここまでを記録する)", act: "stop", sub: true },
+  result: { state: "結果を表示中", about: "結果を表示しています。しばらくすると、ランキングに戻ります。", main: "ランキングへ戻す", act: "ready" },
+};
+const busy = () => Boolean(board && board.status && (board.status.phase === "count" || board.status.phase === "play"));
+function notice(text, bad, label, act) { return el("div", { className: bad ? "notice bad" : "notice" }, el("span", { textContent: text }), ...(label ? [el("button", { type: "button", textContent: label, onclick: act })] : [])); }
+function drawNotices() {
+  const list = [], t = board && board.token;
+  if (dead) list.push(notice("プログラムが止まっています。もう一度起動すると、自動でつながります。", true));
+  else if (board && !board.stages) list.push(window.opener && !window.opener.closed
+    ? notice("ステージの画面が開いていません。", true, "元の画面にステージを出す", () => { window.opener.location.href = "/"; })
+    : notice("ステージの画面が開いていません。ブラウザで " + location.origin + " を開いてください。", true));
+  else if (board && board.stages > 1) list.push(notice("ステージの画面が" + board.stages + "つ開いています。1つだけ残して閉じてください。", true));
+  if (t && !t.from && tab !== "link") list.push(notice("アイクラのトークンが、まだ設定されていません。新しい作品は届きません。", false, "設定する", () => openTab("link")));
+  if (t && t.from && t.stuck && tab !== "link") list.push(notice("新しい作品を受け取れていません。" + t.error, true, "確かめる", () => openTab("link")));
+  const text = list.map((n) => n.textContent).join("\n");
+  if ($("notices").dataset.text === text) return;
+  $("notices").dataset.text = text; $("notices").replaceChildren(...list);
+}
+let mainKey = "";
+function drawPlay() {
+  const s = board.status, now = s && PHASES[s.phase], on = board.settings.shiritori;
+  $("modeNormal").setAttribute("aria-checked", String(!on)); $("modeGame").setAttribute("aria-checked", String(on));
+  $("live").hidden = !busy() && !(s && s.phase === "result");
+  if (s) { $("left").textContent = clock(s.left); $("count").textContent = s.count + "まい"; $("miss").textContent = s.miss + "回"; $("next").textContent = s.next || "―"; }
+  $("about").textContent = now && now.about || ""; $("about").hidden = !$("about").textContent;
+  const key = now ? s.phase : "";
+  if (key !== mainKey) {
+    mainKey = key;
+    $("main").hidden = !(now && now.main); $("main").textContent = now && now.main || ""; $("main").classList.toggle("stop", Boolean(now && now.act === "stop"));
+    $("sub").hidden = !(now && now.sub);
+    $("main").disabled = true; setTimeout(() => { $("main").disabled = false; }, 500);   // 切り替わった直後の二度押しを防ぐ
+  }
+  $("playerBox").hidden = key !== "ready";
+  if (document.activeElement !== $("player")) $("player").value = board.settings.player;
+  $("title").textContent = "ランキング(" + length(board.settings.seconds) + "の部)";
+  $("none").hidden = board.ranking.length > 0; $("clearRank").hidden = !board.ranking.length;
+  const text = JSON.stringify([board.ranking, board.settings.seconds]);
+  if (text === rankDrawn || $("rank").contains(document.activeElement) && document.activeElement.tagName === "INPUT") return;
+  rankDrawn = text;
+  $("rank").replaceChildren(...board.ranking.map((r, i) => {
+    const name = el("input", { value: r.name, maxLength: 12, placeholder: "なまえなし", onchange: () => { name.blur(); post("/record/change", { id: r.id, name: name.value }); } });
+    name.setAttribute("aria-label", (i + 1) + "位の名前");
+    name.onblur = () => setTimeout(draw, 50);
+    const del = el("button", { type: "button", textContent: "消す" });
+    twice(del, "本当に消す", () => post("/record/change", { id: r.id, remove: true }));
+    return el("li", { className: r.id === board.latest ? "new" : "" }, el("b", { textContent: i + 1 }), name,
+      el("div", {}, el("b", { textContent: r.count + "まい" }), el("small", { textContent: "おてつき" + r.miss + "回 " + new Date(r.at).toLocaleDateString("ja-JP", { month: "numeric", day: "numeric" }) })), del);
+  }));
+}
+$("modeGame").onclick = () => { if (board && !board.settings.shiritori) post("/settings", { shiritori: true }); };
+$("modeNormal").onclick = () => {
+  if (!board || !board.settings.shiritori) return;
+  const text = $("modeNormal").querySelector("span");
+  if (busy() && !sureTimer) {   // しりとりの途中では、2回押してもらう
+    text.textContent = "もう一度押すと、記録せずに戻ります"; text.className = "sure";
+    sureTimer = setTimeout(calmDown, 4000);
+    return;
+  }
+  calmDown(); post("/settings", { shiritori: false });
+};
+let sureTimer = 0;
+function calmDown() { clearTimeout(sureTimer); sureTimer = 0; const text = $("modeNormal").querySelector("span"); text.textContent = "絵がふわふわ漂う"; text.className = ""; }
+$("main").onclick = () => { $("main").disabled = true; setTimeout(() => { $("main").disabled = false; }, 900); post("/command", { action: PHASES[mainKey].act }); };
+twice($("sub"), "もう一度押すと、記録せずに終わります", () => post("/command", { action: "ready" }));
+twice($("clearRank"), "もう一度押すと、すべて消えます", () => post("/record/change", { clear: true }));
+$("player").oninput = () => post("/settings", { player: $("player").value });
+
+// ---- 設定 ----
+const STOPS = [5, 10, 15, 20, 30, 60, 120, 300];   // 作品を確認する間隔の選択肢(秒)
+const every = (s) => length(s) + "ごと";
+const SHOW = { size: (v) => v + "%", speed: (v) => v + "%", amount: (v) => v + "枚", result: (v) => v + "秒", swarmSec: (v) => v + "秒", bossHp: (v) => v + "回", bossSec: (v) => v + "秒", interval: every };
+const valueOf = (n) => n.type === "checkbox" ? n.checked : n.dataset.key === "interval" ? STOPS[n.value] : Number(n.value);
+const near = (v) => STOPS.reduce((best, s, i) => Math.abs(s - v) < Math.abs(STOPS[best] - v) ? i : best, 0);
+const showValue = (n, v) => { const o = n.parentElement.querySelector("output"); if (o) o.textContent = SHOW[n.dataset.key](v); if (o) n.setAttribute("aria-valuetext", o.textContent); };
+let held = null, sendTimer = 0;   // held: つまみを動かしている途中の欄
+function drawSettings() {
+  const set = board.settings, s = board.status;
+  for (const n of all("fieldset.lock")) n.disabled = busy();
+  const level = Object.keys(LEVELS).find((id) => Object.entries(LEVELS[id]).every(([k, v]) => set[k] === v));
+  for (const b of all("[data-level]")) b.setAttribute("aria-checked", String(b.dataset.level === level));
+  $("levelNote").textContent = (level ? "" : "いまは、細かく調整した設定です。") + "選ぶと、制限時間、へる秒数、ヒント、おじゃま虫がまとめて変わります。";
+  for (const n of all("[data-busy]")) n.hidden = !busy();
+  $("quiet").hidden = !(s && s.quiet);
+  for (const n of all("[data-key]")) {
+    const v = set[n.dataset.key];
+    if (n === held || v === undefined) continue;
+    if (n.type === "checkbox") { n.checked = v; continue; }
+    if (n.type === "range") { if (n.dataset.key === "amount" && !v) continue; n.value = n.dataset.key === "interval" ? near(v) : v; showValue(n, v); continue; }
+    if (![...n.options].some((o) => Number(o.value) === v)) n.add(new Option(String(v), String(v)));
+    n.value = String(v);
+  }
+  for (const n of all("[data-kind]")) n.hidden = set.bugKind !== 0 && set.bugKind !== Number(n.dataset.kind);
+  $("autoAmount").checked = !set.amount; $("amountRow").hidden = !set.amount;
+  $("amountNow").textContent = s && s.amount ? "いまは" + s.amount + "枚まで" : "";
+}
+for (const n of all("[data-key]")) {
+  const send = () => post("/settings", { [n.dataset.key]: valueOf(n) });
+  n.onchange = () => { clearTimeout(sendTimer); sendTimer = 0; held = null; send(); };
+  if (n.type === "range") n.oninput = () => {   // 動かしている途中も、元の画面に反映する(確認の間隔だけは、離したときに変える)
+    held = n; showValue(n, valueOf(n));
+    if (n.dataset.key !== "interval" && !sendTimer) sendTimer = setTimeout(() => { sendTimer = 0; if (held === n) send(); }, 150);
+  };
+}
+for (const b of all("[data-level]")) b.onclick = () => post("/settings", LEVELS[b.dataset.level]);
+$("more").open = matchMedia("(min-width:980px)").matches;   // パソコンの広い画面では、はじめから開いておく
+$("autoAmount").onchange = () => post("/settings", { amount: $("autoAmount").checked ? 0 : Math.min(60, Math.max(8, board.status && board.status.amount || 20)) });
+twice($("reload"), "もう一度押すと、読み込み直します", () => post("/command", { action: "reload" }));
+twice($("reset"), "もう一度押すと、最初の状態に戻ります", () => post("/settings", { reset: true }));
+
+// ---- 作品 ----
+let works = [], filter = "";
+const cards = new Map();   // key → { node, update }
+const eye = new IntersectionObserver((seen) => {   // 見えるところまで来た絵だけを読み込む
+  for (const { isIntersecting, target } of seen) if (isIntersecting) {
+    eye.unobserve(target);
+    thumbnail(target.dataset.file).then((c) => target.replaceChildren(c), () => { target.textContent = "画像なし"; });
+  }
+}, { root: document.querySelector("main"), rootMargin: "300px" });
+async function thumbnail(file) {   // 余白を切り取って小さくする
+  const src = await server.picture(file);
+  try {
+    const img = await loadImage(src), b = inkBox(img), k = 180 / Math.max(b.w, b.h), c = el("canvas", { width: Math.max(1, Math.round(b.w * k)), height: Math.max(1, Math.round(b.h * k)) });
+    c.getContext("2d").drawImage(img, b.x, b.y, b.w, b.h, 0, 0, c.width, c.height);
+    return c;
+  } finally { if (src.startsWith("blob:")) URL.revokeObjectURL(src); }
+}
+const FILTERS = [["", "すべて", () => true], ["noname", "名前なし", (w) => !w.word], ["off", "出していない", (w) => w.hide], ["own", "くわえた絵", (w) => w.own]];
+const filters = () => [...FILTERS, ...[...new Set(works.map((w) => w.kind).filter(Boolean))].map((k) => ["kind:" + k, k, (w) => w.kind === k])];
+function workCard(w) {
+  const thumb = el("div", { className: "thumb" }), name = el("input", { maxLength: 20, autocomplete: "off", placeholder: "名前(ひらがな)" }), note = el("small", {}), show = el("input", { type: "checkbox" }), node = el("li", {});
+  thumb.dataset.file = w.file; eye.observe(thumb);
+  name.setAttribute("aria-label", "絵の名前");
+  let info = "";
+  const say = (word) => {
+    note.className = word === null ? "bad" : "";
+    note.textContent = word === null ? "ひらがなかカタカナで入れてください" : lastChar(word || "あ") === "ん" ? "「ん」で終わるので、さわると時間がへります" : info;
+  };
+  name.onchange = async () => { const word = await server.namePicture(w.key, name.value).catch(() => { toast("保存できませんでした"); return name.value; }); if (word !== null) name.value = word; say(word); };
+  name.onkeydown = (e) => {   // Enterで次の絵へ
+    if (e.key !== "Enter" || e.isComposing) return;
+    const inputs = all("#works input:not([type=checkbox])"), next = inputs[inputs.indexOf(name) + 1];
+    if (next) next.focus(); else name.blur();
+  };
+  show.onchange = () => { node.classList.toggle("off", !show.checked); server.hidePicture(w.key, !show.checked).catch(() => toast("保存できませんでした")); };
+  const line = el("div", { className: "workRow" }, el("label", { className: "switch" }, show, "出す"));
+  if (w.own) { const del = el("button", { type: "button", textContent: "消す" }); twice(del, "本当に消す", () => server.removePicture(w.key).catch(() => toast("消せませんでした"))); line.append(del); }
+  node.append(thumb, name, note, line);
+  return { node, update(w) {
+    info = [w.own ? "くわえた絵" : w.label, w.kind, new Date(w.date).toLocaleDateString("ja-JP", { month: "numeric", day: "numeric" })].filter(Boolean).join(" ・ ");
+    node.classList.toggle("off", w.hide); show.checked = !w.hide;
+    if (document.activeElement !== name && note.className !== "bad") { name.value = w.word; say(w.word); }
+  } };
+}
+function drawWorks() {
+  const list = filters();
+  if (!list.some(([id, , test]) => id === filter && works.some(test))) filter = "";
+  $("filters").replaceChildren(...list.filter(([id, , test]) => !id || works.some(test)).map(([id, text, test]) => {
+    const b = el("button", { type: "button", textContent: text + " " + works.filter(test).length, onclick: () => { filter = id; drawWorks(); } });
+    b.setAttribute("aria-pressed", String(id === filter));
+    return b;
+  }));
+  $("clearOwn").hidden = !works.some((w) => w.own); $("noWorks").hidden = works.length > 0;
+  for (const key of [...cards.keys()]) if (!works.some((w) => w.key === key)) { cards.get(key).node.remove(); cards.delete(key); }
+  const test = list.find(([id]) => id === filter)[2], shown = works.filter((w) => test(w) || cards.has(w.key) && cards.get(w.key).node.contains(document.activeElement)).map((w) => {   // 入力中の絵は、しぼり込みから外れても残す
+    if (!cards.has(w.key)) cards.set(w.key, workCard(w));
+    cards.get(w.key).update(w);
+    return cards.get(w.key).node;
+  });
+  if (shown.length !== $("works").children.length || shown.some((n, i) => n !== $("works").children[i])) {
+    const typing = document.activeElement;
+    $("works").replaceChildren(...shown);
+    if ($("works").contains(typing)) typing.focus({ preventScroll: true });
+  }
+}
+async function loadWorks() {
+  if (!board || tab !== "works" || listVersion === board.version) return;
+  const wanted = listVersion = board.version;
+  try {
+    const list = await server.works();
+    if (wanted !== listVersion) return;
+    works = list; drawWorks();
+    $("workNote").hidden = await server.picturesKept(); if (!$("workNote").hidden) $("workNote").textContent = "絵を保存しきれませんでした。ページを開き直すと、くわえた絵は消えます。";
+  } catch { listVersion = null; }
+}
+$("add").onclick = () => $("file").click();
+$("file").onchange = async () => {
+  const files = [...$("file").files].slice(0, 12);
+  $("file").value = ""; $("add").disabled = true;
+  let bad = 0;
+  for (const file of files) try { await server.addPicture(file); } catch { bad++; }
+  $("add").disabled = false; listVersion = null; await loadWorks();
+  if (bad) toast(bad + "枚は読み込めませんでした。JPEGかPNGの画像で試してください。");
+  else if (files.length && matchMedia("(pointer: fine)").matches && $("works").querySelector("input")) $("works").querySelector("input").focus();
+};
+twice($("clearOwn"), "もう一度押すと、すべて消えます", () => server.clearPictures().catch(() => toast("消せませんでした")));
+
+// ---- 見本の絵 ----
+const KANA = "あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわ";
+for (const k of "あかさたなはまやらわん") $("jump").append(el("button", { type: "button", textContent: k, onclick: () => {
+  const cell = document.querySelector(k === "ん" ? "#kana .traps" : '#kana [data-kana="' + k + '"]');
+  if (cell) cell.scrollIntoView({ block: "start" });
+} }));
+let samples = null, off = new Set();
+const setOff = (next) => { off = next; post("/settings", { off: [...off] }); drawSamples(); };
+const flip = (list) => { const next = new Set(off), on = list.some((s) => next.has(s.word)); for (const s of list) if (on) next.delete(s.word); else next.add(s.word); setOff(next); };   // 1枚でも外れていれば、まとめて使う
+async function makeSamples() {
+  samples = [];
+  try { samples = await server.samples(); } catch { samples = null; return; }
+  const src = new Map(await Promise.all(samples.map(async (s) => [s.word, await server.picture(s.file)])));
+  const pic = (s) => { s.button = el("button", { type: "button", className: "pic", onclick: () => flip([s]) }, el("img", { src: src.get(s.word), alt: "", loading: "lazy" }), s.word); return s.button; };
+  $("kana").replaceChildren(...[...KANA].map((k) => {
+    const list = samples.filter((s) => !s.trap && plain(s.word[0]) === k), head = el("button", { type: "button", className: "head", textContent: k, onclick: () => flip(list) }), cell = el("div", { className: "cell" }, head, ...list.map(pic));
+    head.setAttribute("aria-label", "「" + k + "」の絵をまとめて切り替える"); cell.dataset.kana = k;
+    return cell;
+  }), el("div", { className: "cell traps" }, el("h2", { textContent: "「ん」で終わる絵(選ぶと時間がへる)" }), ...samples.filter((s) => s.trap).map(pic)));
+  drawSamples();
+}
+// 使う絵だけでしりとりをしたとき、続きの絵がない文字
+function deadEnds() {
+  const using = samples.filter((s) => !s.trap && !off.has(s.word)), heads = new Set(using.map((s) => plain(s.word[0])));
+  return { using, ends: [...new Set(using.map((s) => plain(lastChar(s.word))))].filter((c) => !heads.has(c)) };
+}
+function drawSamples() {
+  if (!samples || !samples.length) return;
+  for (const s of samples) if (s.button) s.button.setAttribute("aria-pressed", String(!off.has(s.word)));
+  const { using, ends } = deadEnds(), traps = samples.filter((s) => s.trap), trapsOn = traps.filter((s) => !off.has(s.word)).length;
+  $("sampleCount").textContent = samples.length + "枚のうち " + (using.length + trapsOn) + "枚を使います";
+  $("sampleWarn").hidden = using.length > 0 && !ends.length;
+  $("sampleWarn").textContent = !using.length ? "しりとりに使える見本の絵がありません。作品の絵だけで遊ぶことになります。" : "続きの見本がない文字があります: " + ends.join("、") + "。ここで、しりとりが終わることがあります。";
+  $("trapsOff").textContent = trapsOn ? "「ん」の絵を使わない" : "「ん」の絵を使う";
+  document.querySelector('[data-tab="samples"]').classList.toggle("dot", !$("sampleWarn").hidden);
+}
+$("allOn").onclick = () => setOff(new Set());
+$("allOff").onclick = () => setOff(new Set(samples.map((s) => s.word)));
+$("trapsOff").onclick = () => { const traps = samples.filter((s) => s.trap), on = traps.some((s) => !off.has(s.word)), next = new Set(off); for (const s of traps) if (on) next.add(s.word); else next.delete(s.word); setOff(next); };
+
+// ---- アイクラとのつながり(体験版にはない) ----
+function drawToken() {
+  const t = board.token;
+  document.querySelector('[data-tab="link"]').classList.toggle("dot", Boolean(t && (!t.from || t.stuck)));
+  if (!$("tokenBox") || !t) return;
+  $("tokenState").textContent = !t.from ? "トークンは、まだ設定されていません。" : t.error || t.progress || (t.ok ? "受け取れています" + (t.group ? "(グループ: " + t.group + ")" : "") + "。" : "確認しています…");
+  $("tokenMore").textContent = [t.count ? "作品 " + t.count + "枚" : "", t.at ? "最後の確認 " + new Date(t.at).toLocaleTimeString("ja-JP") : "", t.from === "env" ? "起動時に設定した TELIE_TOKEN を使っています。ここで保存すると、保存したほうを使います" : ""].filter(Boolean).join(" ・ ");
+  $("check").disabled = !t.from; $("tokenClear").hidden = t.from !== "file";
+  $("token").placeholder = t.from ? "入れ替えるときだけ貼り付けます" : "telie_ から始まる文字列";
+}
+async function sendToken(body, done) {
+  $("tokenSave").disabled = $("tokenClear").disabled = true;
+  $("tokenNote").textContent = "確認しています…";
+  try {
+    const res = await server.post("/token", body);
+    $("tokenNote").textContent = res.ok ? done : await res.text();
+    if (res.ok) { $("token").value = ""; setTimeout(() => { if ($("tokenNote").textContent === done) $("tokenNote").textContent = ""; }, 8000); }
+  } catch { $("tokenNote").textContent = "プログラムにつながりません。"; }
+  $("tokenSave").disabled = $("tokenClear").disabled = false;
+}
+if ($("tokenBox")) {
+  $("tokenSave").onclick = () => { if ($("token").value.trim()) sendToken({ token: $("token").value }, "保存しました。"); else $("tokenNote").textContent = "トークンを貼り付けてください。"; };
+  $("token").onkeydown = (e) => { if (e.key === "Enter" && !e.isComposing) $("tokenSave").click(); };
+  twice($("tokenClear"), "本当に消す", () => sendToken({ remove: true }, "消しました。"));
+  $("check").onclick = async () => { $("check").disabled = true; if (await post("/check", {})) toast("確認しています…"); setTimeout(() => { $("check").disabled = false; }, 3000); };
+}
+if ($("tokenScan")) { $("qrAddress").textContent = new URL("qr.html", location.href).href; $("tokenScan").onclick = () => server.post("/scan", {}); }   // 外側のページが、カメラの画面を開く
+
+// ---- 権利とライセンス ----
+// ライセンスの全文は、新しいウインドウを開かずに、この中に出す
+for (const a of all("#tab-rights a[target]")) a.onclick = async (e) => {
+  e.preventDefault();
+  const dd = a.closest("dd"), open = dd.querySelector("pre"), same = open && open.dataset.from === a.href;
+  if (open) open.remove();
+  if (same) return;
+  const pre = el("pre", { tabIndex: 0 }); pre.dataset.from = a.href;
+  try { const res = await fetch(a.href); if (!res.ok) throw new Error(); pre.textContent = await res.text(); } catch { pre.textContent = "読み込めませんでした。通信を確かめてください。"; }
+  dd.append(pre);
+};
+
+// ---- 全体 ----
+function draw() {
+  drawNotices();
+  const s = board && board.status, now = s && !dead && PHASES[s.phase];
+  $("state").textContent = now ? now.state + (s.phase === "play" ? " のこり " + clock(s.left) : "") : dead ? "停止中" : "ステージを待っています";
+  $("state").classList.toggle("on", Boolean(now && s.phase !== "idle"));
+  if (!board) return;
+  drawPlay(); drawSettings(); drawToken(); loadWorks();
+  if (JSON.stringify(board.settings.off) !== JSON.stringify([...off])) { off = new Set(board.settings.off); drawSamples(); }
+  if (!samples) makeSamples();
+}
+openTab("play");
+server.listen("admin", {
+  board(d) { dead = false; board = d; draw(); },
+  lost() { dead = true; draw(); },
+});
+addEventListener("keydown", (e) => { if (server.framed && e.key === "Escape" && !e.target.matches("input, select")) server.close(); });
+</script></body></html>

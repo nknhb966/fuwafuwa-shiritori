@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<title>トークンのQRコードを作る</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<!-- このページは、どこにも通信できないようにしてある(入れたトークンは外に出ない) -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 32px 16px; background: #f4f5f3; color: #1c2422; font: 16px/1.7 system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif; }
+  main { max-width: 560px; margin: auto; display: grid; gap: 16px; }
+  h1, p, ol { margin: 0; } h1 { font-size: 22px; } ol { padding-left: 1.4em; }
+  [hidden] { display: none !important; }
+  label { display: grid; gap: 4px; font-weight: 700; }
+  input { width: 100%; min-height: 44px; padding: 8px 12px; border: 1px solid #b9c2be; border-radius: 6px; background: #fff; color: inherit; font: inherit; }
+  button { justify-self: start; min-height: 44px; padding: 8px 20px; border: 0; border-radius: 6px; background: #1f6b4f; color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+  :focus-visible { outline: 3px solid #1f6b4f; outline-offset: 2px; }
+  #code { padding: 12px; border-radius: 8px; background: #fff; } #code svg { display: block; width: 100%; height: auto; }
+  #note { font-weight: 700; color: #a3301c; } #note:empty { display: none; }
+</style></head>
+<body><main>
+  <h1>トークンのQRコードを作る</h1>
+  <div id="make" style="display:grid;gap:16px">
+    <p>タブレットで読み取ると、トークンが設定されます。入れたトークンは保存せず、外にも送りません。</p>
+    <label>トークン<input type="password" id="token" autocomplete="off" spellcheck="false" placeholder="telie_ から始まる文字列"></label>
+    <button type="button" id="go">QRコードを作る</button>
+    <p id="note" role="status"></p>
+  </div>
+  <div id="show" style="display:grid;gap:16px" hidden>
+    <div id="code" role="img" aria-label="トークンを設定するQRコード"></div>
+    <ol>
+      <li>タブレットのカメラで読み取り、出てきたリンクを開く</li>
+      <li>ホーム画面のアイコンから使うiPadでは、アイコンから開き、管理画面の「アイクラ」にある「QRコードで設定」でもう一度読み取る</li>
+      <li>管理画面は、ページの左上のすみを3秒押し続けると開く(参加者が開かないように、ボタンは出していません)</li>
+    </ol>
+    <p><strong>このQRコードは、パスワードと同じです。</strong>写真に撮ったり送ったりせず、終わったら隠してください。</p>
+    <button type="button" id="hide">QRコードを隠す</button>
+  </div>
+  <p style="font-size:12px;color:#5c6663">QRコードの作成: qrcode-generator © 2009 Kazuhiko Arase(<a href="lib/qrcode-LICENSE.txt">MIT License</a>)。「QRコード」は、株式会社デンソーウェーブの登録商標です。</p>
+</main>
+<script src="lib/qrcode.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+function make() {
+  const token = ($("token").value.match(/telie_[\w-]+/) || [""])[0];   // curlのコマンドごと貼り付けてもよい
+  if (!token) { $("note").textContent = "トークンを読み取れません。telie_ から始まる文字列を、最後まで貼り付けてください。"; return; }
+  const code = qrcode(0, "M");
+  code.addData(new URL("./", location.href).href + "#token=" + token);
+  code.make();
+  $("code").innerHTML = code.createSvgTag({ cellSize: 8, margin: 32, scalable: true });
+  $("token").value = ""; $("note").textContent = "";
+  $("make").hidden = true; $("show").hidden = false;
+}
+$("go").onclick = make;
+$("token").onkeydown = (e) => { if (e.key === "Enter" && !e.isComposing) make(); };
+$("hide").onclick = () => { $("code").replaceChildren(); $("show").hidden = true; $("make").hidden = false; };
+</script>
+</body></html>

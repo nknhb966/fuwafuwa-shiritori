@@ -1,0 +1,22 @@
+{
+  "name": "ふわふわ絵しりとり",
+  "short_name": "絵しりとり",
+  "lang": "ja",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "background_color": "#7fd3e6",
+  "theme_color": "#7fd3e6",
+  "icons": [
+    {
+      "src": "img/icon-180.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    },
+    {
+      "src": "img/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+ふわふわ絵しりとり
+© 2026 越前市ぷらぷらぼ. All rights reserved.
+
+1. プログラム、見本の絵、効果音
+   © 2026 越前市ぷらぷらぼ
+
+2. ほかの人が作ったソフトウェア
+   lib/ にある次のものは、1 の対象外です。それぞれのライセンスに従って利用できます。
+   - lib/jsQR.js    jsQR 1.4.0  Apache License 2.0(lib/jsQR-LICENSE.txt)
+                    https://github.com/cozmo/jsQR  変更なし
+   - lib/qrcode.js  qrcode-generator 2.0.4  © 2009 Kazuhiko Arase  MIT License
+                    (lib/qrcode-LICENSE.txt)
+                    https://github.com/kazuhikoarase/qrcode-generator  変更なし
+
+3. 画面に表示される、みんなの作品
+   画像生成AIアプリ「AI Card Crafters - アイクラ -」で作られた画像です。アプリの運営者の
+   許可を得て、APIから取得して表示します。このリポジトリには含まれず、1 の対象外です。
+
+「QRコード」は、株式会社デンソーウェーブの登録商標です。
+
+----
+The third-party software in lib/ is covered by the license files there. Images shown from the external API were
+created with the AI image generation app "AI Card Crafters", are shown with the permission
+of its operator, and are not part of this repository.

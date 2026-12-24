@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<title>ふわふわ絵しりとり</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#7fd3e6">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="絵しりとり">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="img/icon-512.png">
+<link rel="apple-touch-icon" href="img/icon-180.png">
+<link rel="stylesheet" href="css/stage.css">
+</head>
+<body>
+<div id="stage"><div id="wait">作品を読み込んでいます…</div><div id="shade"></div><div id="rays"></div><div id="caption">新しい絵がとどいたよ！</div></div>
+<canvas id="fx"></canvas>
+<div id="hud"><div id="time"><span>のこり</span><b>0:00</b></div><div id="chain"></div><div id="next"></div></div>
+<div id="say" role="status"></div>
+<div id="boss" hidden><div id="bossArt"></div><div id="bossText" role="status"></div></div>
+<div id="count" hidden></div>
+<div id="ready" class="sheet" hidden><h2>しりとりランキング<small id="class"></small></h2>
+  <div class="cols"><div><ol id="rank"></ol><p id="empty">まだ記録がないよ。<wbr>1位をめざそう！</p></div>
+  <div class="side"><div id="how" hidden><p>さいごの文字で つなげよう</p><div id="howChain"></div><ul id="howBad"></ul></div>
+  <label id="setup">遊ぶ人の名前<input id="player" maxlength="12" autocomplete="off" placeholder="なくても遊べます"></label></div></div>
+  <p id="note" role="status"></p></div>
+<div id="ask" class="sheet" role="dialog" aria-modal="true" aria-labelledby="question" hidden>
+  <h2 id="question"></h2><div id="pause"></div>
+  <div class="body">
+    <div class="left"><div id="picture"></div><div id="word"></div></div>
+    <div><div id="keys"></div><div class="edit"><button type="button" id="dots">゛゜</button><button type="button" id="little">小さく</button><button type="button" id="erase">けす</button></div></div>
+  </div>
+  <div class="row"><button type="button" id="cancel" class="big sub">ほかの絵にする</button><button type="button" id="ok" class="big">これにする！</button></div>
+</div>
+<div id="result" class="sheet" role="dialog" aria-modal="true" aria-labelledby="ending" hidden>
+  <h2 id="ending"></h2><p id="score"></p><p id="place"></p><p id="mine"></p><div id="total"></div>
+</div>
+<div id="bar" hidden><button type="button" id="barBack" hidden>通常の画面にもどる</button><button type="button" id="barMain" class="big"></button></div>
+<div id="error" role="status" hidden>プログラムが止まっています。もう一度起動すると、自動で再開します。</div>
+<div id="tools"><button type="button" id="toAdmin">管理画面</button><button type="button" id="full">全画面</button></div>
+<button type="button" id="credit"><span id="creditText"></span><u>権利とライセンス</u></button>
+<div id="rights" class="sheet" role="dialog" aria-modal="true" aria-labelledby="rightsTitle" hidden>
+  <h2 id="rightsTitle">権利とライセンス</h2>
+  <dl>
+    <dt>みんなの作品</dt>
+    <dd>画像生成AIアプリ「AI Card Crafters - アイクラ -」で作られた画像です。アプリの運営者の許可を得て表示しています。ゲームの中では、余白の切り取り、白いふち、傾き、大きさの変更をして表示しています。</dd>
+    <dt>ゲーム・見本の絵・効果音</dt>
+    <dd>© 2026 越前市ぷらぷらぼ. All rights reserved.</dd>
+    <dt>使っているソフトウェア</dt>
+    <dd>QRコードの読み取り: jsQR(<a href="lib/jsQR-LICENSE.txt" target="_blank" rel="noopener">Apache License 2.0</a>)<br>QRコードの作成: qrcode-generator © 2009 Kazuhiko Arase(<a href="lib/qrcode-LICENSE.txt" target="_blank" rel="noopener">MIT License</a>)<br>「QRコード」は、株式会社デンソーウェーブの登録商標です。</dd>
+  </dl>
+  <div class="row"><button type="button" id="rightsClose" class="big">とじる</button></div>
+</div>
+<aside id="panel" aria-label="管理画面" hidden><button type="button" id="panelClose">元の画面にもどる</button><div id="panelBody"></div></aside>
+<div id="scan" class="sheet" role="dialog" aria-modal="true" aria-labelledby="scanTitle" hidden>
+  <h2 id="scanTitle"></h2><video id="scanVideo" playsinline muted hidden></video><p id="scanNote" role="status"></p>
+  <div class="row"><button type="button" id="scanClose" class="big sub"></button><button type="button" id="scanMain" class="big"></button></div>
+</div>
+<script src="js/rules.js"></script>
+<script src="js/samples.js"></script>
+<script src="js/picture.js"></script>
+<script src="js/local.js"></script>
+<script src="js/sound.js"></script>
+<script src="js/stage.js"></script>
+<script src="js/tablet.js"></script>
+<script src="js/scan.js"></script>
+</body></html>
